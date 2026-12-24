@@ -1,0 +1,15 @@
+{
+  "name": "Ledger — quotes that print clean",
+  "short_name": "Ledger",
+  "description": "Write a quote, save it, send a link, print it as a clean A4 sheet.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#EDE3D2",
+  "theme_color": "#EDE3D2",
+  "lang": "en",
+  "dir": "ltr",
+  "icons": [
+    { "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

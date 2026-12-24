@@ -1,0 +1,58 @@
+import { getRequestContext } from '@cloudflare/next-on-pages'
+
+export const runtime = 'edge'
+
+export type Env = { DB: D1Database }
+
+export function db() {
+  const env = getRequestContext().env as unknown as Env
+  return env.DB
+}
+
+const ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789'
+
+export function code(length = 8) {
+  const bytes = new Uint8Array(length)
+  crypto.getRandomValues(bytes)
+  let out = ''
+  for (let i = 0; i < length; i++) out += ALPHABET[bytes[i] % ALPHABET.length]
+  return out
+}
+
+export async function ensureSchema(database: D1Database) {
+  await database
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS invoices (
+         id TEXT PRIMARY KEY,
+         owner TEXT NOT NULL,
+         share_code TEXT NOT NULL UNIQUE,
+         number TEXT NOT NULL,
+         business TEXT NOT NULL,
+         client TEXT NOT NULL,
+         currency TEXT NOT NULL,
+         tax_rate REAL NOT NULL,
+         issued_on TEXT NOT NULL,
+         valid_until TEXT NOT NULL,
+         notes TEXT NOT NULL,
+         subtotal_cents INTEGER NOT NULL,
+         tax_cents INTEGER NOT NULL,
+         total_cents INTEGER NOT NULL,
+         created_at INTEGER NOT NULL
+       )`
+    )
+    .run()
+  await database
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS invoice_items (
+         id TEXT PRIMARY KEY,
+         invoice_id TEXT NOT NULL REFERENCES invoices(id) ON DELETE CASCADE,
+         position INTEGER NOT NULL,
+         description TEXT NOT NULL,
+         qty REAL NOT NULL,
+         unit_cents INTEGER NOT NULL
+       )`
+    )
+    .run()
+  await database.prepare(`CREATE INDEX IF NOT EXISTS idx_invoices_owner ON invoices(owner, created_at DESC)`).run()
+  await database.prepare(`CREATE INDEX IF NOT EXISTS idx_items_invoice ON invoice_items(invoice_id, position)`).run()
+}

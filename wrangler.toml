@@ -1,0 +1,8 @@
+name = "ledger"
+compatibility_date = "2026-12-24"
+pages_build_output_dir = ".vercel/output/static"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "ledger"
+database_id = "a1baf013-a1f2-4c01-8336-e1db61d7aad5"
