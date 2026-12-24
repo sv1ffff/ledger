@@ -1,4 +1,4 @@
-import { db, ensureSchema } from '../../api/db'
+import { cachedRead, db, ensureSchema } from '../../api/db'
 import { InvoiceSheet } from '../../../src/InvoiceSheet'
 import { PrintButton } from '../../../src/PrintButton'
 import { dict } from '../../../src/i18n'
@@ -51,16 +51,29 @@ export default async function SharedQuote({
     )
   }
 
-  const database = db()
-  await ensureSchema(database)
+  const payload = await cachedRead('ledger.saiff.cyou', `q:${code}`, async () => {
+    const database = db()
+    await ensureSchema(database)
 
-  const invoice = await database
-    .prepare(
-      `SELECT id, number, business, client, currency, tax_rate, issued_on, valid_until, notes, share_code
-         FROM invoices WHERE share_code = ?`
-    )
-    .bind(code)
-    .first<Row>()
+    const invoice = await database
+      .prepare(
+        `SELECT id, number, business, client, currency, tax_rate, issued_on, valid_until, notes, share_code
+           FROM invoices WHERE share_code = ?`
+      )
+      .bind(code)
+      .first<Row>()
+
+    if (!invoice) return null
+
+    const rows = await database
+      .prepare('SELECT description, qty, unit_cents FROM invoice_items WHERE invoice_id = ? ORDER BY position')
+      .bind(invoice.id)
+      .all<{ description: string; qty: number; unit_cents: number }>()
+
+    return { invoice, items: rows.results ?? [] }
+  })
+
+  const invoice = payload?.invoice ?? null
 
   if (!invoice) {
     return (
@@ -73,10 +86,7 @@ export default async function SharedQuote({
     )
   }
 
-  const items = await database
-    .prepare('SELECT description, qty, unit_cents FROM invoice_items WHERE invoice_id = ? ORDER BY position')
-    .bind(invoice.id)
-    .all<{ description: string; qty: number; unit_cents: number }>()
+  const items = payload?.items ?? []
 
   return (
     <Shell lang={lang}>
@@ -104,7 +114,7 @@ export default async function SharedQuote({
             valid_until: invoice.valid_until,
             notes: invoice.notes,
             share_code: invoice.share_code,
-            items: items.results ?? []
+            items
           }}
         />
       </div>
